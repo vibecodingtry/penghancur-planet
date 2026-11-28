@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Penghancur Planet — Game Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#070b1d;
+        --bg2:#0b1130;
+        --panel:rgba(255,255,255,.05);
+        --panel-border:rgba(255,255,255,.09);
+        --text:#eef1ff;
+        --muted:#9aa3c7;
+        --accent:#f43f5e;
+        --accent2:#fb923c;
+        --good:#34d399;
+        --warn:#fbbf24;
+        color-scheme:dark;
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        font-family:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        color:var(--text);
+        background:
+          radial-gradient(900px 500px at 80% -10%, rgba(244,63,94,.16), transparent 60%),
+          radial-gradient(700px 500px at 10% 110%, rgba(56,89,199,.18), transparent 60%),
+          linear-gradient(180deg, var(--bg2), var(--bg));
+        min-height:100vh;
+        overflow-x:hidden;
+      }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height:2.25rem; }
+
+      .topbar{
+        display:flex; align-items:center; gap:.75rem;
+        padding:.75rem 1rem 0;
+        max-width:980px; margin:0 auto;
+      }
+      .back-link{
+        display:inline-flex; align-items:center; gap:.4rem;
+        color:var(--text); text-decoration:none;
+        background:var(--panel); border:1px solid var(--panel-border);
+        padding:.5rem .85rem; border-radius:999px;
+        font-weight:600; font-size:.9rem; min-height:2.5rem;
+        transition:border-color .2s, background .2s;
+      }
+      .back-link:hover{ border-color:rgba(244,63,94,.55); background:rgba(244,63,94,.10); }
+      .topbar .spacer{ flex:1; }
+      .best-chip{
+        background:var(--panel); border:1px solid var(--panel-border);
+        border-radius:999px; padding:.45rem .85rem;
+        font-size:.85rem; color:var(--muted); font-weight:600;
+      }
+      .best-chip b{ color:var(--warn); }
+
+      header.hero{
+        text-align:center; padding:.6rem 1rem .25rem;
+        max-width:980px; margin:0 auto;
+      }
+      .badge{
+        display:inline-block; letter-spacing:.28em; font-size:.68rem; font-weight:700;
+        color:#7dd3fc; border:1px solid rgba(125,211,252,.4);
+        padding:.4rem .9rem; border-radius:999px; text-transform:uppercase;
+        background:rgba(125,211,252,.06);
+      }
+      h1.title{
+        font-family:"Orbitron", "Inter", sans-serif;
+        font-weight:900; font-size:clamp(2rem, 7.5vw, 3.4rem);
+        margin:.55rem 0 .35rem; line-height:1.05; letter-spacing:.02em;
+        background:linear-gradient(92deg, #38bdf8 0%, #a78bfa 38%, #f43f5e 68%, #fbbf24 100%);
+        -webkit-background-clip:text; background-clip:text;
+        -webkit-text-fill-color:transparent; color:transparent;
+        filter:drop-shadow(0 6px 24px rgba(244,63,94,.28));
+      }
+      .subtitle{ color:var(--muted); font-size:.98rem; margin:0 auto; max-width:560px; line-height:1.55; }
+
+      main{ max-width:980px; margin:0 auto; padding:1rem; }
+
+      .hud{
+        display:grid; grid-template-columns:1fr auto; gap:.75rem; align-items:center;
+        background:var(--panel); border:1px solid var(--panel-border);
+        border-radius:16px; padding:.8rem 1rem; margin-bottom:.9rem;
+      }
+      .hp-label{ display:flex; justify-content:space-between; font-size:.82rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:.4rem; }
+      .hp-label b{ color:var(--text); }
+      .hp-track{
+        height:16px; border-radius:999px; overflow:hidden;
+        background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.08);
+      }
+      .hp-fill{
+        height:100%; width:100%;
+        background:linear-gradient(90deg, #f43f5e, #fb923c, #fbbf24);
+        border-radius:999px;
+        transition:width .35s ease;
+        box-shadow:0 0 14px rgba(244,63,94,.55);
+      }
+      .score-box{ text-align:right; }
+      .score-box .num{
+        font-family:"Orbitron", sans-serif; font-weight:800; font-size:1.55rem; line-height:1;
+        color:#fff;
+      }
+      .score-box .lbl{ font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:700; margin-top:.25rem; }
+
+      .stage-wrap{
+        position:relative;
+        border-radius:20px; overflow:hidden;
+        border:1px solid var(--panel-border);
+        background:radial-gradient(600px 400px at 50% 40%, #131c4d 0%, #0a0f2c 55%, #060a20 100%);
+        box-shadow:0 24px 60px rgba(0,0,0,.45), inset 0 0 80px rgba(0,0,0,.35);
+      }
+      canvas#stage{ display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; }
+
+      .overlay{
+        position:absolute; inset:0; display:flex; flex-direction:column;
+        align-items:center; justify-content:center; text-align:center;
+        padding:1.25rem; background:rgba(5,8,24,.72); backdrop-filter:blur(3px);
+      }
+      .overlay[hidden]{ display:none; }
+      .overlay h2{
+        font-family:"Orbitron", sans-serif; font-weight:900;
+        font-size:clamp(1.5rem, 6vw, 2.4rem); margin:0 0 .5rem;
+      }
+      .overlay p{ color:var(--muted); margin:.2rem 0 1.1rem; line-height:1.55; max-width:420px; }
+      .overlay .final-score{
+        font-family:"Orbitron", sans-serif; font-size:2.2rem; font-weight:900; color:var(--warn);
+        margin:.25rem 0 .1rem;
+      }
+      .overlay .record{ color:var(--good); font-weight:700; font-size:.9rem; min-height:1.2em; }
+
+      .btn{
+        font-family:"Inter", sans-serif; font-weight:700; font-size:.95rem;
+        border:0; border-radius:12px; padding:.7rem 1.4rem; cursor:pointer;
+        color:#1a0b12; background:linear-gradient(92deg, #fb7185, #f43f5e 55%, #e11d48);
+        box-shadow:0 10px 26px rgba(244,63,94,.35);
+        transition:transform .15s, box-shadow .15s, filter .15s;
+        min-height:2.75rem;
+      }
+      .btn:hover{ transform:translateY(-1px); filter:brightness(1.06); }
+      .btn:active{ transform:translateY(0); }
+      .btn.ghost{
+        background:var(--panel); color:var(--text); border:1px solid var(--panel-border);
+        box-shadow:none;
+      }
+
+      .weapons{
+        display:grid; grid-template-columns:repeat(4, 1fr); gap:.6rem;
+        margin-top:.9rem;
+      }
+      .weapon{
+        appearance:none; border:1px solid var(--panel-border);
+        background:var(--panel); color:var(--text);
+        border-radius:14px; padding:.65rem .4rem .6rem; cursor:pointer;
+        display:flex; flex-direction:column; align-items:center; gap:.35rem;
+        font-family:"Inter", sans-serif; transition:border-color .15s, background .15s, transform .15s;
+        min-height:4.6rem;
+      }
+      .weapon svg{ width:30px; height:30px; }
+      .weapon .w-name{ font-weight:700; font-size:.82rem; line-height:1.1; text-align:center; }
+      .weapon .w-dmg{ font-size:.68rem; color:var(--muted); font-weight:600; }
+      .weapon:hover{ transform:translateY(-2px); }
+      .weapon.active{
+        border-color:var(--accent);
+        background:linear-gradient(180deg, rgba(244,63,94,.22), rgba(244,63,94,.08));
+        box-shadow:0 0 0 1px var(--accent), 0 10px 24px rgba(244,63,94,.25);
+      }
+      .weapon.active .w-dmg{ color:#fda4af; }
+
+      .controls-row{
+        display:flex; flex-wrap:wrap; gap:.6rem; margin-top:.9rem; align-items:center;
+      }
+      .controls-row .btn{ flex:1 1 auto; }
+      .hint{
+        margin-top:.85rem; color:var(--muted); font-size:.85rem; line-height:1.6;
+        background:var(--panel); border:1px solid var(--panel-border);
+        border-radius:14px; padding:.7rem .95rem;
+      }
+      .hint b{ color:var(--text); }
+      kbd{
+        font-family:"Inter", sans-serif; font-size:.75rem; font-weight:700;
+        background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18);
+        border-bottom-width:2px; border-radius:6px; padding:.05rem .4rem;
+      }
+      .planet-row{ display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.9rem; align-items:center; }
+      .planet-row .lbl{ font-size:.8rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-right:.15rem; }
+      .chip{
+        appearance:none; cursor:pointer; border:1px solid var(--panel-border);
+        background:var(--panel); color:var(--text); border-radius:999px;
+        padding:.45rem .9rem; font-family:"Inter", sans-serif; font-weight:600; font-size:.85rem;
+        min-height:2.5rem; transition:border-color .15s, background .15s;
+      }
+      .chip.active{ border-color:var(--accent); background:rgba(244,63,94,.14); }
+
+      footer{
+        text-align:center; color:var(--muted); font-size:.82rem;
+        padding:.5rem 1rem 2rem;
+      }
+
+      @media (max-width:560px){
+        .weapons{ grid-template-columns:repeat(2, 1fr); }
+        .hud{ grid-template-columns:1fr; }
+        .score-box{ text-align:left; display:flex; align-items:baseline; gap:.6rem; }
+        .score-box .lbl{ margin-top:0; }
+        main{ padding:.8rem; }
+      }
+      @media (prefers-reduced-motion: reduce){
+        *{ transition:none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <a class="back-link" href="https://vibecodingtry.github.io/">&#8592; Semua Game</a>
+      <div class="spacer"></div>
+      <div class="best-chip">Skor Terbaik: <b id="bestChip">0%</b></div>
+    </div>
+
+    <header class="hero">
+      <span class="badge">Arcade Klasik</span>
+      <h1 class="title">PENGHANCUR PLANET</h1>
+      <p class="subtitle">Pilih senjata, ketuk planetnya, dan hancurkan sampai berkeping-keping. Semakin besar kehancurannya, semakin tinggi skormu.</p>
+    </header>
+
+    <main>
+      <div class="hud">
+        <div>
+          <div class="hp-label"><span>Kesehatan Planet</span><b id="hpText">100%</b></div>
+          <div class="hp-track"><div class="hp-fill" id="hpFill"></div></div>
+        </div>
+        <div class="score-box">
+          <div class="num" id="scoreNum">0%</div>
+          <div class="lbl">Kehancuran</div>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <canvas id="stage" width="880" height="560" aria-label="Area permainan: planet yang bisa dihancurkan"></canvas>
+
+        <div class="overlay" id="startOverlay">
+          <h2>Siap Menghancurkan?</h2>
+          <p>Pilih senjata di bawah, lalu ketuk atau klik planet untuk menyerang. Hancurkan 100% untuk menang.</p>
+          <button class="btn" id="startBtn" type="button">Mulai Menghancurkan</button>
+        </div>
+
+        <div class="overlay" id="pauseOverlay" hidden>
+          <h2>Jeda</h2>
+          <p>Permainan berhenti sebentar. Planetnya masih menunggu dihancurkan.</p>
+          <button class="btn" id="resumeBtn" type="button">Lanjut Main</button>
+        </div>
+
+        <div class="overlay" id="overOverlay" hidden>
+          <h2 id="overTitle">Planet Hancur!</h2>
+          <div class="final-score" id="finalScore">100%</div>
+          <p id="overText">Kehancuran total. Kerja bagus, Komandan.</p>
+          <div class="record" id="recordText"></div>
+          <p style="margin-top:.4rem">Skor terbaik: <b id="bestFinal" style="color:var(--warn)">0%</b></p>
+          <button class="btn" id="againBtn" type="button">Planet Baru</button>
+        </div>
+      </div>
+
+      <div class="weapons" role="group" aria-label="Pilihan senjata">
+        <button class="weapon active" type="button" data-weapon="meteor" aria-pressed="true">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M30 6 L14 26" stroke="#fb923c" stroke-width="4" stroke-linecap="round" opacity=".65"/><path d="M36 10 L22 28" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" opacity=".5"/><circle cx="30" cy="32" r="10" fill="#9a3412"/><circle cx="30" cy="32" r="10" fill="url(#mg)"/><circle cx="26" cy="28" r="3" fill="#7c2d12"/><circle cx="34" cy="35" r="2.4" fill="#7c2d12"/><defs><radialGradient id="mg" cx=".35" cy=".35" r="1"><stop offset="0" stop-color="#fdba74"/><stop offset="1" stop-color="#9a3412" stop-opacity="0"/></radialGradient></defs></svg>
+          <span class="w-name">Meteor</span>
+          <span class="w-dmg">Daya 6 &middot; cepat</span>
+        </button>
+        <button class="weapon" type="button" data-weapon="laser" aria-pressed="false">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="20" width="14" height="8" rx="2" fill="#94a3b8"/><rect x="18" y="22.5" width="6" height="3" fill="#64748b"/><path d="M24 24 L44 24" stroke="#f43f5e" stroke-width="4" stroke-linecap="round"/><path d="M24 24 L44 24" stroke="#fecdd3" stroke-width="1.6" stroke-linecap="round"/><circle cx="44" cy="24" r="3.4" fill="#fb7185"/></svg>
+          <span class="w-name">Laser</span>
+          <span class="w-dmg">Daya 3 &middot; sangat cepat</span>
+        </button>
+        <button class="weapon" type="button" data-weapon="nuklir" aria-pressed="false">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 v10" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/><path d="M14 12 a14 10 0 0 1 20 0" fill="#f59e0b"/><rect x="21" y="16" width="6" height="12" fill="#d97706"/><path d="M10 40 h28" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/><path d="M16 34 h16" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>
+          <span class="w-name">Nuklir</span>
+          <span class="w-dmg">Daya 18 &middot; lambat</span>
+        </button>
+        <button class="weapon" type="button" data-weapon="lubang" aria-pressed="false">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="7" fill="#000"/><ellipse cx="24" cy="24" rx="19" ry="6.5" fill="none" stroke="#a78bfa" stroke-width="3" transform="rotate(-18 24 24)"/><ellipse cx="24" cy="24" rx="13" ry="4" fill="none" stroke="#f43f5e" stroke-width="2" opacity=".8" transform="rotate(-18 24 24)"/><circle cx="24" cy="24" r="9.5" fill="none" stroke="#c4b5fd" stroke-width="1.4" opacity=".6"/></svg>
+          <span class="w-name">Lubang Hitam</span>
+          <span class="w-dmg">Daya 30 &middot; sangat lambat</span>
+        </button>
+      </div>
+
+      <div class="planet-row">
+        <span class="lbl">Target:</span>
+        <button class="chip planet-chip active" type="button" data-planet="terra">Terra</button>
+        <button class="chip planet-chip" type="button" data-planet="mars">Mars</button>
+        <button class="chip planet-chip" type="button" data-planet="es">Planet Es</button>
+        <button class="chip planet-chip" type="button" data-planet="lava">Planet Lava</button>
+      </div>
+
+      <div class="controls-row">
+        <button class="btn ghost" id="pauseBtn" type="button">Jeda</button>
+        <button class="btn ghost" id="resetBtn" type="button">Planet Baru</button>
+      </div>
+
+      <div class="hint">
+        <b>Cara main:</b> ketuk / klik planet untuk menyerang dengan senjata terpilih. Ganti senjata dengan tombol di atas atau tombol <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>. Tekan <kbd>Spasi</kbd> untuk menyerang titik acak, <kbd>P</kbd> untuk jeda, dan <kbd>R</kbd> untuk planet baru. Setiap planet punya 100 HP — hancurkan semuanya!
+      </div>
+    </main>
+
+    <footer>Penghancur Planet &middot; bagian dari Game Hub — gratis, langsung main di browser.</footer>
+
+    <script>
+      (function(){
+        "use strict";
+        var canvas = document.getElementById("stage");
+        var ctx = canvas.getContext("2d");
+        var W = canvas.width, H = canvas.height;
+        var CX = W/2, CY = H/2, R = 168;
+
+        var hpFill = document.getElementById("hpFill");
+        var hpText = document.getElementById("hpText");
+        var scoreNum = document.getElementById("scoreNum");
+        var bestChip = document.getElementById("bestChip");
+
+        var startOverlay = document.getElementById("startOverlay");
+        var pauseOverlay = document.getElementById("pauseOverlay");
+        var overOverlay = document.getElementById("overOverlay");
+
+        var BEST_KEY = "planet-best";
+        var best = 0;
+        try { best = parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0; } catch(e){ best = 0; }
+        bestChip.textContent = best + "%";
+
+        var PLANETS = {
+          terra: { name:"Terra", ocean:"#2563eb", ocean2:"#1d4ed8", land:"#22c55e", land2:"#16a34a", ice:"#e0f2fe", crater:"#14532d", glow:"rgba(59,130,246,.5)" },
+          mars:  { name:"Mars", ocean:"#c2410c", ocean2:"#9a3412", land:"#ea580c", land2:"#b45309", ice:"#ffedd5", crater:"#7c2d12", glow:"rgba(249,115,22,.5)" },
+          es:    { name:"Planet Es", ocean:"#7dd3fc", ocean2:"#38bdf8", land:"#e0f2fe", land2:"#bae6fd", ice:"#ffffff", crater:"#0369a1", glow:"rgba(125,211,252,.55)" },
+          lava:  { name:"Planet Lava", ocean:"#450a0a", ocean2:"#7f1d1d", land:"#991b1b", land2:"#b91c1c", ice:"#fca5a5", crater:"#1c0505", glow:"rgba(244,63,94,.55)" }
+        };
+        var WEAPONS = {
+          meteor: { dmg:6,  cooldown:130, radius:30 },
+          laser:  { dmg:3,  cooldown:70,  radius:14 },
+          nuklir: { dmg:18, cooldown:650, radius:64 },
+          lubang: { dmg:30, cooldown:1100, radius:88 }
+        };
+
+        var state = "start"; // start | playing | paused | over
+        var hp = 100, maxHp = 100;
+        var planetKey = "terra";
+        var weapon = "meteor";
+        var lastShot = 0;
+        var shake = 0;
+        var flash = 0;
+        var debris = [];    // {x,y,vx,vy,life,maxLife,size,color}
+        var rings = [];     // shockwave rings {x,y,r,alpha,color,width}
+        var beams = [];     // laser beams {x,y,t}
+        var craters = [];   // {dx,dy,r,shade} relative to center
+        var cracks = [];    // {points:[{dx,dy}...], width}
+        var projectiles = []; // incoming meteors {x,y,tx,ty,t,speed}
+        var holes = [];     // black hole visuals {x,y,t}
+        var stars = [];
+        var continents = [];
+
+        function rand(a,b){ return a + Math.random()*(b-a); }
+
+        function makeStars(){
+          stars = [];
+          for (var i=0;i<130;i++){
+            stars.push({ x: Math.random()*W, y: Math.random()*H, r: rand(.5,1.7), tw: rand(0, Math.PI*2) });
+          }
+        }
+        function makeContinents(){
+          continents = [];
+          var n = 7;
+          for (var i=0;i<n;i++){
+            var a = rand(0, Math.PI*2), d = rand(0, R*0.62);
+            continents.push({ dx: Math.cos(a)*d, dy: Math.sin(a)*d, r: rand(26, 58), blobs: 3 + (Math.random()*3|0) });
+          }
+          // pre-generate blob offsets per continent
+          continents.forEach(function(c){
+            c.parts = [];
+            for (var j=0;j<c.blobs;j++){
+              c.parts.push({ dx: rand(-c.r*.55, c.r*.55), dy: rand(-c.r*.45, c.r*.45), r: c.r*rand(.45,.75) });
+            }
+          });
+        }
+
+        function resetGame(){
+          hp = maxHp;
+          debris = []; rings = []; beams = []; craters = []; cracks = []; projectiles = []; holes = [];
+          shake = 0; flash = 0;
+          makeContinents();
+          updateHud();
+        }
+
+        function score(){ return Math.max(0, Math.min(100, Math.round((1 - hp/maxHp) * 100))); }
+
+        function updateHud(){
+          var pct = Math.max(0, Math.round(hp/maxHp*100));
+          hpFill.style.width = pct + "%";
+          hpText.textContent = pct + "%";
+          scoreNum.textContent = score() + "%";
+        }
+
+        function saveBest(){
+          var s = score();
+          if (s > best){
+            best = s;
+            try { localStorage.setItem(BEST_KEY, String(best)); } catch(e){}
+            bestChip.textContent = best + "%";
+            return true;
+          }
+          return false;
+        }
+
+        // ---------- damage ----------
+        function addCrater(x, y, radius){
+          var dx = x - CX, dy = y - CY;
+          craters.push({ dx: dx, dy: dy, r: radius * rand(.7, 1), shade: rand(.75, 1) });
+          if (craters.length > 90) craters.shift();
+          // crack lines radiating out
+          var lines = 2 + (Math.random()*3|0);
+          for (var i=0;i<lines;i++){
+            var ang = rand(0, Math.PI*2), pts = [{dx:dx, dy:dy}];
+            var steps = 3 + (Math.random()*3|0), cxp = dx, cyp = dy;
+            for (var s=0;s<steps;s++){
+              ang += rand(-.5,.5);
+              var len = rand(10, 26);
+              cxp += Math.cos(ang)*len; cyp += Math.sin(ang)*len;
+              pts.push({dx:cxp, dy:cyp});
+            }
+            cracks.push({ points: pts, width: rand(1, 2.4) });
+          }
+          if (cracks.length > 60) cracks.shift();
+        }
+
+        function spawnDebris(x, y, count, power){
+          var pal = PLANETS[planetKey];
+          var colors = [pal.land, pal.land2, pal.ocean, "#f59e0b", "#f43f5e", "#d6d3d1"];
+          for (var i=0;i<count;i++){
+            var a = rand(0, Math.PI*2), sp = rand(0.6, 2.6) * power;
+            debris.push({
+              x:x, y:y,
+              vx: Math.cos(a)*sp, vy: Math.sin(a)*sp - .6,
+              life: 0, maxLife: rand(40, 110),
+              size: rand(1.5, 5),
+              color: colors[(Math.random()*colors.length)|0],
+              rot: rand(0, Math.PI*2), vr: rand(-.12,.12)
+            });
+          }
+          if (debris.length > 420) debris.splice(0, debris.length - 420);
+        }
+
+        function applyHit(x, y, wkey){
+          var w = WEAPONS[wkey];
+          hp = Math.max(0, hp - w.dmg);
+          addCrater(x, y, w.radius);
+          rings.push({ x:x, y:y, r:6, alpha:.85, color: wkey==="lubang" ? "#a78bfa" : (wkey==="nuklir" ? "#fbbf24" : "#fb7185"), width: wkey==="laser" ? 2 : 4 });
+          if (wkey === "laser"){
+            beams.push({ x:x, y:y, t:0 });
+            spawnDebris(x, y, 6, .8);
+            shake = Math.max(shake, 2);
+          } else if (wkey === "meteor"){
+            spawnDebris(x, y, 16, 1.1);
+            flash = Math.max(flash, .25);
+            shake = Math.max(shake, 5);
+          } else if (wkey === "nuklir"){
+            spawnDebris(x, y, 42, 1.8);
+            flash = Math.max(flash, .6);
+            shake = Math.max(shake, 12);
+            rings.push({ x:x, y:y, r:2, alpha:.9, color:"#fdba74", width:7 });
+          } else if (wkey === "lubang"){
+            holes.push({ x:x, y:y, t:0 });
+            spawnDebris(x, y, 30, 1.4);
+            shake = Math.max(shake, 9);
+            // pull nearby debris inward next frames via hole gravity in update
+          }
+          updateHud();
+          if (hp <= 0) gameOver();
+        }
+
+        function tryShoot(x, y){
+          if (state !== "playing") return;
+          var now = performance.now();
+          var w = WEAPONS[weapon];
+          if (now - lastShot < w.cooldown) return;
+          // must hit the planet (allow slight margin)
+          var dx = x - CX, dy = y - CY;
+          if (dx*dx + dy*dy > (R+14)*(R+14)) return;
+          lastShot = now;
+          if (weapon === "meteor"){
+            // meteor flies in from a corner
+            var sx = Math.random() < .5 ? rand(-30, 60) : rand(W-60, W+30);
+            var sy = rand(-40, 30);
+            projectiles.push({ x:sx, y:sy, tx:x, ty:y, t:0, speed: rand(.05, .07) });
+          } else {
+            applyHit(x, y, weapon);
+          }
+        }
+
+        function gameOver(){
+          state = "over";
+          // final explosion
+          for (var i=0;i<5;i++){
+            rings.push({ x: CX+rand(-60,60), y: CY+rand(-60,60), r: rand(4,20), alpha:.9, color:"#fbbf24", width:5 });
+          }
+          spawnDebris(CX, CY, 130, 2.4);
+          flash = 1; shake = 18;
+          var isRecord = saveBest();
+          document.getElementById("finalScore").textContent = score() + "%";
+          document.getElementById("bestFinal").textContent = best + "%";
+          document.getElementById("recordText").textContent = isRecord ? "Rekor baru! Skor terbaikmu naik." : "";
+          document.getElementById("overTitle").textContent = "Planet Hancur Total!";
+          document.getElementById("overText").textContent = "Tidak ada yang tersisa selain puing-puing yang beterbangan di luar angkasa.";
+          setTimeout(function(){ overOverlay.hidden = false; }, 650);
+        }
+
+        // ---------- drawing ----------
+        function drawPlanet(now){
+          var pal = PLANETS[planetKey];
+          var dmg = 1 - hp/maxHp; // 0..1
+          ctx.save();
+          ctx.translate(CX, CY);
+
+          // atmosphere glow
+          var glow = ctx.createRadialGradient(0,0,R*.9, 0,0,R*1.28);
+          glow.addColorStop(0, pal.glow);
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(0,0,R*1.28,0,Math.PI*2); ctx.fill();
+
+          // body clip
+          ctx.beginPath(); ctx.arc(0,0,R,0,Math.PI*2); ctx.clip();
+
+          var body = ctx.createRadialGradient(-R*.45,-R*.45,R*.15, 0,0,R*1.15);
+          body.addColorStop(0, pal.ocean);
+          body.addColorStop(1, pal.ocean2);
+          ctx.fillStyle = body;
+          ctx.fillRect(-R,-R,R*2,R*2);
+
+          // continents
+          continents.forEach(function(c, idx){
+            ctx.fillStyle = idx % 2 ? pal.land2 : pal.land;
+            c.parts.forEach(function(p){
+              ctx.beginPath(); ctx.arc(c.dx+p.dx, c.dy+p.dy, p.r, 0, Math.PI*2); ctx.fill();
+            });
+          });
+
+          // polar cap
+          ctx.fillStyle = pal.ice;
+          ctx.globalAlpha = .9;
+          ctx.beginPath(); ctx.ellipse(0, -R*.88, R*.42, R*.17, 0, 0, Math.PI*2); ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // shading: terminator
+          var shade = ctx.createRadialGradient(-R*.5,-R*.5,R*.2, R*.25,R*.2,R*1.25);
+          shade.addColorStop(0, "rgba(255,255,255,.16)");
+          shade.addColorStop(.55, "rgba(0,0,0,0)");
+          shade.addColorStop(1, "rgba(0,0,0,.5)");
+          ctx.fillStyle = shade;
+          ctx.fillRect(-R,-R,R*2,R*2);
+
+          // damage darkening as HP drops
+          if (dmg > 0.05){
+            ctx.fillStyle = "rgba(20,8,4," + (dmg*.38) + ")";
+            ctx.fillRect(-R,-R,R*2,R*2);
+          }
+          // lava glow through cracks when heavily damaged
+          if (dmg > 0.45){
+            ctx.strokeStyle = "rgba(249,115,22," + (0.35 + dmg*.4) + ")";
+            cracks.forEach(function(cr){
+              ctx.lineWidth = cr.width + 1.4;
+              ctx.beginPath();
+              cr.points.forEach(function(p, i){ i ? ctx.lineTo(p.dx, p.dy) : ctx.moveTo(p.dx, p.dy); });
+              ctx.stroke();
+            });
+          }
+          // cracks
+          ctx.strokeStyle = "rgba(10,6,4,.75)";
+          cracks.forEach(function(cr){
+            ctx.lineWidth = cr.width;
+            ctx.beginPath();
+            cr.points.forEach(function(p, i){ i ? ctx.lineTo(p.dx, p.dy) : ctx.moveTo(p.dx, p.dy); });
+            ctx.stroke();
+          });
+          // craters
+          craters.forEach(function(cr){
+            var g = ctx.createRadialGradient(cr.dx - cr.r*.3, cr.dy - cr.r*.3, cr.r*.1, cr.dx, cr.dy, cr.r);
+            g.addColorStop(0, "rgba(0,0,0,.55)");
+            g.addColorStop(.75, pal.crater);
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g;
+            ctx.globalAlpha = .55 + cr.shade*.4;
+            ctx.beginPath(); ctx.arc(cr.dx, cr.dy, cr.r, 0, Math.PI*2); ctx.fill();
+            ctx.globalAlpha = 1;
+          });
+
+          ctx.restore();
+
+          // rim
+          ctx.save();
+          ctx.translate(CX, CY);
+          ctx.strokeStyle = "rgba(255,255,255,.14)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(0,0,R,0,Math.PI*2); ctx.stroke();
+          ctx.restore();
+        }
+
+        function draw(now){
+          ctx.clearRect(0,0,W,H);
+          // stars
+          ctx.fillStyle = "#fff";
+          stars.forEach(function(s){
+            var a = .35 + .35*Math.sin(now/900 + s.tw);
+            ctx.globalAlpha = a;
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2); ctx.fill();
+          });
+          ctx.globalAlpha = 1;
+
+          ctx.save();
+          if (shake > .2){
+            ctx.translate(rand(-shake, shake), rand(-shake, shake));
+          }
+
+          if (state !== "over" || hp > 0){
+            drawPlanet(now);
+          } else {
+            // planet gone: just a fading core glow
+            var g = ctx.createRadialGradient(CX,CY,2, CX,CY,90);
+            g.addColorStop(0, "rgba(251,191,36,.5)");
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(CX,CY,90,0,Math.PI*2); ctx.fill();
+          }
+
+          // projectiles (meteors)
+          projectiles.forEach(function(p){
+            var mx = p.x + (p.tx - p.x)*p.t, my = p.y + (p.ty - p.y)*p.t;
+            var ang = Math.atan2(p.ty - p.y, p.tx - p.x);
+            ctx.save();
+            ctx.translate(mx, my); ctx.rotate(ang);
+            var grad = ctx.createLinearGradient(-34,0,0,0);
+            grad.addColorStop(0, "rgba(251,146,60,0)");
+            grad.addColorStop(1, "rgba(251,146,60,.85)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(0,-4); ctx.lineTo(-36,0); ctx.lineTo(0,4); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#fdba74";
+            ctx.beginPath(); ctx.arc(0,0,6.5,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#9a3412";
+            ctx.beginPath(); ctx.arc(1,1,4.4,0,Math.PI*2); ctx.fill();
+            ctx.restore();
+          });
+
+          // laser beams
+          beams.forEach(function(b){
+            var a = 1 - b.t/10;
+            ctx.strokeStyle = "rgba(244,63,94," + a + ")";
+            ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.strokeStyle = "rgba(254,205,211," + a + ")";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.fillStyle = "rgba(251,113,133," + a + ")";
+            ctx.beginPath(); ctx.arc(b.x, b.y, 10*(1-b.t/14)+3, 0, Math.PI*2); ctx.fill();
+          });
+
+          // black holes
+          holes.forEach(function(h){
+            var p = h.t/55;
+            var rr = 14 + Math.sin(h.t*.35)*3 + p*10;
+            ctx.save();
+            ctx.translate(h.x, h.y);
+            var g2 = ctx.createRadialGradient(0,0,1, 0,0,rr*2.2);
+            g2.addColorStop(0, "rgba(0,0,0,.95)");
+            g2.addColorStop(.35, "rgba(88,28,135,.55)");
+            g2.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g2;
+            ctx.beginPath(); ctx.arc(0,0,rr*2.2,0,Math.PI*2); ctx.fill();
+            ctx.fillStyle = "#000";
+            ctx.beginPath(); ctx.arc(0,0,rr*.62,0,Math.PI*2); ctx.fill();
+            ctx.strokeStyle = "rgba(196,181,253," + (1-p*.5) + ")";
+            ctx.lineWidth = 2.4;
+            ctx.save(); ctx.rotate(-.3 + h.t*.06); ctx.scale(1,.34);
+            ctx.beginPath(); ctx.arc(0,0,rr*1.25,0,Math.PI*2); ctx.stroke();
+            ctx.restore();
+            ctx.restore();
+          });
+
+          // shockwave rings
+          rings.forEach(function(r){
+            ctx.strokeStyle = r.color;
+            ctx.globalAlpha = Math.max(0, r.alpha);
+            ctx.lineWidth = r.width;
+            ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke();
+          });
+          ctx.globalAlpha = 1;
+
+          // debris
+          debris.forEach(function(d){
+            ctx.save();
+            ctx.translate(d.x, d.y); ctx.rotate(d.rot);
+            ctx.globalAlpha = Math.max(0, 1 - d.life/d.maxLife);
+            ctx.fillStyle = d.color;
+            ctx.fillRect(-d.size/2, -d.size/2, d.size, d.size*.75);
+            ctx.restore();
+          });
+          ctx.globalAlpha = 1;
+
+          ctx.restore();
+
+          if (flash > .01){
+            ctx.fillStyle = "rgba(255,240,220," + (flash*.55) + ")";
+            ctx.fillRect(0,0,W,H);
+          }
+        }
+
+        function update(){
+          // projectiles
+          for (var i=projectiles.length-1;i>=0;i--){
+            var p = projectiles[i];
+            p.t += p.speed;
+            if (p.t >= 1){
+              projectiles.splice(i,1);
+              if (state === "playing") applyHit(p.tx, p.ty, "meteor");
+            }
+          }
+          // beams
+          for (var j=beams.length-1;j>=0;j--){ beams[j].t++; if (beams[j].t > 10) beams.splice(j,1); }
+          // holes: suck debris in
+          for (var k=holes.length-1;k>=0;k--){
+            var h = holes[k]; h.t++;
+            debris.forEach(function(d){
+              var dx = h.x - d.x, dy = h.y - d.y, dist = Math.sqrt(dx*dx+dy*dy) || 1;
+              if (dist < 190){ d.vx += (dx/dist)*.22; d.vy += (dy/dist)*.22; }
+            });
+            if (h.t > 55) holes.splice(k,1);
+          }
+          // rings
+          for (var m=rings.length-1;m>=0;m--){
+            var r = rings[m]; r.r += 3.4; r.alpha -= .045;
+            if (r.alpha <= 0) rings.splice(m,1);
+          }
+          // debris physics
+          for (var n=debris.length-1;n>=0;n--){
+            var d = debris[n];
+            d.x += d.vx; d.y += d.vy; d.vy += .028; d.rot += d.vr; d.life++;
+            if (d.life >= d.maxLife) debris.splice(n,1);
+          }
+          if (shake > .2) shake *= .86; else shake = 0;
+          if (flash > .01) flash *= .85; else flash = 0;
+        }
+
+        var lastTime = 0;
+        function loop(now){
+          requestAnimationFrame(loop);
+          if (state === "paused") return;
+          // throttle update to ~60fps steps; draw every frame is fine
+          update();
+          draw(now || 0);
+          lastTime = now;
+        }
+
+        // ---------- input ----------
+        function canvasPos(evt){
+          var rect = canvas.getBoundingClientRect();
+          var clientX, clientY;
+          if (evt.touches && evt.touches.length){
+            clientX = evt.touches[0].clientX; clientY = evt.touches[0].clientY;
+          } else {
+            clientX = evt.clientX; clientY = evt.clientY;
+          }
+          return {
+            x: (clientX - rect.left) * (W / rect.width),
+            y: (clientY - rect.top) * (H / rect.height)
+          };
+        }
+        var pointerDown = false;
+        canvas.addEventListener("pointerdown", function(e){
+          pointerDown = true;
+          var p = canvasPos(e);
+          tryShoot(p.x, p.y);
+        });
+        canvas.addEventListener("pointermove", function(e){
+          if (!pointerDown) return;
+          if (weapon !== "laser") return;
+          var p = canvasPos(e);
+          tryShoot(p.x, p.y);
+        });
+        window.addEventListener("pointerup", function(){ pointerDown = false; });
+        canvas.addEventListener("touchstart", function(e){ e.preventDefault(); }, { passive:false });
+
+        // weapons UI
+        var weaponBtns = Array.prototype.slice.call(document.querySelectorAll(".weapon"));
+        function setWeapon(key){
+          weapon = key;
+          weaponBtns.forEach(function(b){
+            var on = b.getAttribute("data-weapon") === key;
+            b.classList.toggle("active", on);
+            b.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+        }
+        weaponBtns.forEach(function(b){
+          b.addEventListener("click", function(){ setWeapon(b.getAttribute("data-weapon")); });
+        });
+
+        // planet picker
+        var planetBtns = Array.prototype.slice.call(document.querySelectorAll(".planet-chip"));
+        planetBtns.forEach(function(b){
+          b.addEventListener("click", function(){
+            planetKey = b.getAttribute("data-planet");
+            planetBtns.forEach(function(x){ x.classList.toggle("active", x === b); });
+            newPlanet();
+          });
+        });
+
+        function newPlanet(){
+          resetGame();
+          overOverlay.hidden = true;
+          pauseOverlay.hidden = true;
+          startOverlay.hidden = true;
+          state = "playing";
+          document.getElementById("pauseBtn").textContent = "Jeda";
+        }
+
+        function togglePause(){
+          if (state === "playing"){
+            state = "paused";
+            pauseOverlay.hidden = false;
+            document.getElementById("pauseBtn").textContent = "Lanjut";
+          } else if (state === "paused"){
+            state = "playing";
+            pauseOverlay.hidden = true;
+            document.getElementById("pauseBtn").textContent = "Jeda";
+          }
+        }
+
+        document.getElementById("startBtn").addEventListener("click", function(){
+          startOverlay.hidden = true;
+          state = "playing";
+        });
+        document.getElementById("resumeBtn").addEventListener("click", togglePause);
+        document.getElementById("pauseBtn").addEventListener("click", togglePause);
+        document.getElementById("resetBtn").addEventListener("click", newPlanet);
+        document.getElementById("againBtn").addEventListener("click", newPlanet);
+
+        document.addEventListener("keydown", function(e){
+          if (e.repeat && e.code !== "Space") return;
+          switch(e.code){
+            case "Digit1": setWeapon("meteor"); break;
+            case "Digit2": setWeapon("laser"); break;
+            case "Digit3": setWeapon("nuklir"); break;
+            case "Digit4": setWeapon("lubang"); break;
+            case "KeyP": togglePause(); break;
+            case "KeyR": newPlanet(); break;
+            case "Space":
+              e.preventDefault();
+              if (state === "start"){ startOverlay.hidden = true; state = "playing"; break; }
+              // shoot a random point on the planet
+              var a = rand(0, Math.PI*2), d = Math.sqrt(Math.random()) * R * .85;
+              tryShoot(CX + Math.cos(a)*d, CY + Math.sin(a)*d);
+              break;
+          }
+        });
+
+        // init
+        makeStars();
+        resetGame();
+        updateHud();
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
