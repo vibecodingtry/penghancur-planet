@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="data:," />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>Penghancur Planet — Game Arcade</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -58,6 +59,15 @@
         font-size:.85rem; color:var(--muted); font-weight:600;
       }
       .best-chip b{ color:var(--warn); }
+      .mute-btn{
+        display:inline-flex; align-items:center; justify-content:center;
+        width:2.5rem; height:2.5rem; min-height:2.5rem; padding:0; flex:none;
+        color:var(--text); background:var(--panel);
+        border:1px solid var(--panel-border); border-radius:999px;
+        cursor:pointer; transition:border-color .2s, background .2s;
+      }
+      .mute-btn:hover{ border-color:rgba(244,63,94,.55); background:rgba(244,63,94,.10); }
+      .mute-btn svg{ display:block; }
 
       header.hero{
         text-align:center; padding:.6rem 1rem .25rem;
@@ -218,6 +228,10 @@
       <a class="back-link" href="https://vibecodingtry.github.io/">&#8592; Semua Game</a>
       <div class="spacer"></div>
       <div class="best-chip">Skor Terbaik: <b id="bestChip">0%</b></div>
+      <button class="mute-btn" id="muteBtn" type="button" aria-pressed="false" aria-label="Matikan musik">
+        <svg id="iconSoundOn" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.5 9.2v5.6h3.4L12 18.6V5.4L6.9 9.2H3.5z" fill="currentColor"/><path d="M15.2 9.1a4.1 4.1 0 0 1 0 5.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M17.8 6.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg id="iconSoundOff" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="display:none"><path d="M3.5 9.2v5.6h3.4L12 18.6V5.4L6.9 9.2H3.5z" fill="currentColor"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
     </div>
 
     <header class="hero">
@@ -358,6 +372,153 @@
         var stars = [];
         var continents = [];
 
+        // ---------- musik latar (WebAudio, melodi chiptune asli) ----------
+        var Music = (function(){
+          var VOL = 0.2;                 // volume latar pelan
+          var BPM = 94;                  // tempo sedang
+          var STEP = 60 / BPM / 4;       // durasi 1 langkah (not 1/16)
+          var TOTAL = 128;               // 8 birama x 16 langkah, loop
+          var actx = null, master = null, noiseBuf = null;
+          var timer = null, stepIdx = 0, nextTime = 0, playing = false, gen = 0;
+          var muted = false;
+
+          // Progresi D minor yang gelap & mengancam: Dm Dm Bb Bb F F A A
+          var BARS = [
+            { bass: 38, tones: [62, 65, 69, 74] },
+            { bass: 38, tones: [62, 65, 69, 74] },
+            { bass: 34, tones: [58, 62, 65, 70] },
+            { bass: 34, tones: [58, 62, 65, 70] },
+            { bass: 41, tones: [65, 69, 72, 77] },
+            { bass: 41, tones: [65, 69, 72, 77] },
+            { bass: 33, tones: [57, 61, 64, 69] },
+            { bass: 33, tones: [57, 61, 64, 69] }
+          ];
+          // pola bas per birama: offset semitone dari nada akar (-1 = diam)
+          var BASS_PAT = [0, -1, 0, -1, 12, -1, 0, -1, 0, -1, 7, -1, 12, -1, 7, -1];
+          // melodi utama asli: [langkah, nada MIDI, panjang (langkah)]
+          var LEAD = [
+            [0,74,6],[8,77,3],[12,76,2],[14,74,2],
+            [16,74,4],[22,77,2],[24,81,4],[28,79,2],[30,77,2],
+            [32,82,6],[40,81,3],[44,79,2],[46,77,2],
+            [48,77,6],[56,76,3],[60,74,4],
+            [64,81,6],[72,84,3],[76,82,2],[78,81,2],
+            [80,79,4],[84,81,2],[86,77,2],[88,76,6],
+            [96,76,6],[104,73,3],[108,76,2],[110,81,2],
+            [112,80,3],[115,76,3],[118,74,6],[124,74,1],[125,77,1],[126,81,1],[127,86,1]
+          ];
+          var leadMap = {};
+          LEAD.forEach(function(n){ leadMap[n[0]] = n; });
+
+          function freq(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+
+          function ensure(){
+            if (actx) return true;
+            try {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return false;
+              actx = new AC();
+              master = actx.createGain();
+              master.gain.value = muted ? 0 : VOL;
+              master.connect(actx.destination);
+              var len = Math.floor(actx.sampleRate * 0.5);
+              noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+              var data = noiseBuf.getChannelData(0);
+              for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+              return true;
+            } catch (e) { actx = null; return false; }
+          }
+
+          function tone(midi, t, dur, type, vol){
+            var o = actx.createOscillator(), g = actx.createGain();
+            o.type = type;
+            o.frequency.value = freq(midi);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            o.connect(g); g.connect(master);
+            o.start(t); o.stop(t + dur + 0.05);
+          }
+          function kick(t){
+            var o = actx.createOscillator(), g = actx.createGain();
+            o.type = "sine";
+            o.frequency.setValueAtTime(130, t);
+            o.frequency.exponentialRampToValueAtTime(38, t + 0.12);
+            g.gain.setValueAtTime(0.55, t);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+            o.connect(g); g.connect(master);
+            o.start(t); o.stop(t + 0.2);
+          }
+          function noiseHit(t, dur, vol, freqHz){
+            var src = actx.createBufferSource(); src.buffer = noiseBuf;
+            var f = actx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freqHz; f.Q.value = 0.8;
+            var g = actx.createGain();
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            src.connect(f); f.connect(g); g.connect(master);
+            src.start(t); src.stop(t + dur + 0.05);
+          }
+
+          function scheduleStep(s, t){
+            var bar = BARS[(s / 16) | 0];
+            var inBar = s % 16;
+            var bo = BASS_PAT[inBar];
+            if (bo >= 0) tone(bar.bass + bo, t, STEP * 1.8, "triangle", 0.5);
+            if (inBar % 2 === 0) tone(bar.tones[((inBar / 2) | 0) % 4], t, STEP * 1.6, "triangle", 0.13);
+            var lead = leadMap[s];
+            if (lead) tone(lead[1], t, STEP * lead[2] * 0.92, "square", 0.3);
+            if (inBar === 0 || inBar === 8) kick(t);
+            if (inBar === 4 || inBar === 12) noiseHit(t, 0.11, 0.16, 1800);
+            else if (inBar % 4 === 2) noiseHit(t, 0.04, 0.06, 6500);
+          }
+
+          function tick(){
+            if (!actx) return;
+            while (nextTime < actx.currentTime + 0.14){
+              scheduleStep(stepIdx, nextTime);
+              nextTime += STEP;
+              stepIdx = (stepIdx + 1) % TOTAL;
+            }
+          }
+
+          return {
+            start: function(){
+              if (!ensure()) return;
+              gen++;
+              if (actx.state === "suspended") actx.resume();
+              var t = actx.currentTime;
+              master.gain.cancelScheduledValues(t);
+              master.gain.setValueAtTime(muted ? 0 : VOL, t);
+              if (playing) return;
+              playing = true;
+              stepIdx = 0;
+              nextTime = t + 0.08;
+              timer = setInterval(tick, 25);
+            },
+            stop: function(){
+              if (timer){ clearInterval(timer); timer = null; }
+              playing = false;
+              if (!actx) return;
+              var g = ++gen;
+              var t = actx.currentTime;
+              master.gain.cancelScheduledValues(t);
+              master.gain.setValueAtTime(master.gain.value, t);
+              master.gain.linearRampToValueAtTime(0.0001, t + 0.4);
+              setTimeout(function(){ if (g === gen && !playing && actx) actx.suspend(); }, 460);
+            },
+            pause: function(){ if (actx && playing) actx.suspend(); },
+            resume: function(){ if (actx && playing && actx.state === "suspended") actx.resume(); },
+            setMuted: function(m){
+              muted = m;
+              if (actx && master){
+                var t = actx.currentTime;
+                master.gain.cancelScheduledValues(t);
+                master.gain.setValueAtTime(m ? 0 : VOL, t);
+              }
+            },
+            isMuted: function(){ return muted; }
+          };
+        })();
+
         function rand(a,b){ return a + Math.random()*(b-a); }
 
         function makeStars(){
@@ -497,6 +658,7 @@
 
         function gameOver(){
           state = "over";
+          Music.stop();
           // final explosion
           for (var i=0;i<5;i++){
             rings.push({ x: CX+rand(-60,60), y: CY+rand(-60,60), r: rand(4,20), alpha:.9, color:"#fbbf24", width:5 });
@@ -818,6 +980,7 @@
           startOverlay.hidden = true;
           state = "playing";
           document.getElementById("pauseBtn").textContent = "Jeda";
+          Music.start();
         }
 
         function togglePause(){
@@ -825,16 +988,19 @@
             state = "paused";
             pauseOverlay.hidden = false;
             document.getElementById("pauseBtn").textContent = "Lanjut";
+            Music.pause();
           } else if (state === "paused"){
             state = "playing";
             pauseOverlay.hidden = true;
             document.getElementById("pauseBtn").textContent = "Jeda";
+            Music.resume();
           }
         }
 
         document.getElementById("startBtn").addEventListener("click", function(){
           startOverlay.hidden = true;
           state = "playing";
+          Music.start();
         });
         document.getElementById("resumeBtn").addEventListener("click", togglePause);
         document.getElementById("pauseBtn").addEventListener("click", togglePause);
@@ -852,13 +1018,30 @@
             case "KeyR": newPlanet(); break;
             case "Space":
               e.preventDefault();
-              if (state === "start"){ startOverlay.hidden = true; state = "playing"; break; }
+              if (state === "start"){ startOverlay.hidden = true; state = "playing"; Music.start(); break; }
               // shoot a random point on the planet
               var a = rand(0, Math.PI*2), d = Math.sqrt(Math.random()) * R * .85;
               tryShoot(CX + Math.cos(a)*d, CY + Math.sin(a)*d);
               break;
           }
         });
+
+        // tombol mute musik (selalu terlihat di topbar)
+        var muteBtn = document.getElementById("muteBtn");
+        var iconSoundOn = document.getElementById("iconSoundOn");
+        var iconSoundOff = document.getElementById("iconSoundOff");
+        function refreshMuteBtn(){
+          var m = Music.isMuted();
+          iconSoundOn.style.display = m ? "none" : "";
+          iconSoundOff.style.display = m ? "" : "none";
+          muteBtn.setAttribute("aria-pressed", m ? "true" : "false");
+          muteBtn.setAttribute("aria-label", m ? "Nyalakan musik" : "Matikan musik");
+        }
+        muteBtn.addEventListener("click", function(){
+          Music.setMuted(!Music.isMuted());
+          refreshMuteBtn();
+        });
+        refreshMuteBtn();
 
         // init
         makeStars();
